@@ -271,7 +271,10 @@ def _give_back(row: WireGuardSubnet, offsets: Iterable[int]) -> None:
 
 
 async def tags_from_groups(groups: Iterable) -> set[str]:
-    """Inbound tags of enabled groups (for freshly-created users whose association rows aren't queryable yet)."""
+    """Inbound tags enabled groups reach, through their inbounds and through the inbounds of their hosts.
+
+    For freshly-created users whose association rows aren't queryable yet.
+    """
     tags: set[str] = set()
     for group in groups or []:
         if getattr(group, "is_disabled", False):
@@ -280,6 +283,10 @@ async def tags_from_groups(groups: Iterable) -> set[str]:
         if inbounds is None:
             inbounds = await group.awaitable_attrs.inbounds
         tags.update(inbound.tag for inbound in inbounds)
+        hosts = group.__dict__.get("hosts")
+        if hosts is None:
+            hosts = await group.awaitable_attrs.hosts
+        tags.update(host.inbound_tag for host in hosts if host.inbound_tag)
     return tags
 
 
