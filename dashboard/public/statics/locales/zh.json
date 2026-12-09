@@ -2309,7 +2309,14 @@
     "hostsHint": "此组的用户将获得所选主机的连接链接。",
     "noHostsPermission": "您没有查看主机的权限。",
     "wholeInboundsHint": "这些入站的所有主机，包括以后添加的主机。",
-    "addWholeInbounds": "添加整个入站"
+    "addWholeInbounds": "添加整个入站",
+    "wholeInbound": "整个入站",
+    "viaInbound": "通过入站",
+    "downloadHostNotReached": "“{{host}}” 使用 “{{download}}” 作为 xHTTP 下载主机，但其入站 {{inbound}} 不在此组中。",
+    "addHost": "添加",
+    "hostWithoutInbound": "此主机没有入站，因此不会提供。",
+    "reachSummary": "已选 {{hosts}} 个主机 · 覆盖 {{inbounds}} 个入站",
+    "selectHostOrInbound": "请至少选择一个主机或入站"
   },
   "name": "名称",
   "nodeModal": {
