@@ -286,23 +286,23 @@ def test_subscription_serves_only_the_hosts_of_the_users_groups(access_token):
     user = create_user(access_token, group_ids=[first_only["id"]], payload={"username": unique_name("hostuser")})
     try:
         served = _served_addresses(user)
-        assert "first-host.example.com" in served
-        assert "second-host.example.com" not in served
+        assert served >= {"first-host.example.com"}
+        assert served.isdisjoint({"second-host.example.com"})
 
         # a second group adds its hosts
         _set_user_groups(access_token, user, [first_only["id"], second_only["id"]])
         served = _served_addresses(user)
-        assert "first-host.example.com" in served
-        assert "second-host.example.com" in served
+        assert served >= {"first-host.example.com"}
+        assert served >= {"second-host.example.com"}
 
         # a group naming the whole inbound still serves every host of it, including ones added later
         _set_user_groups(access_token, user, [whole_inbound["id"]])
         late = _create_host(access_token, VLESS_INBOUND, "late-host.example.com")
         try:
             served = _served_addresses(user)
-            assert "first-host.example.com" in served
-            assert "second-host.example.com" in served
-            assert "late-host.example.com" in served
+            assert served >= {"first-host.example.com"}
+            assert served >= {"second-host.example.com"}
+            assert served >= {"late-host.example.com"}
         finally:
             _delete_host(access_token, late["id"])
 
@@ -310,8 +310,8 @@ def test_subscription_serves_only_the_hosts_of_the_users_groups(access_token):
         _set_user_groups(access_token, user, [first_only["id"], second_only["id"]])
         _put_group(access_token, first_only, host_ids=[first["id"]], is_disabled=True)
         served = _served_addresses(user)
-        assert "first-host.example.com" not in served
-        assert "second-host.example.com" in served
+        assert served.isdisjoint({"first-host.example.com"})
+        assert served >= {"second-host.example.com"}
     finally:
         delete_user(access_token, user["username"])
         for group_id in (first_only["id"], second_only["id"], whole_inbound["id"]):
