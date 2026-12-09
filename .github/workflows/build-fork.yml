@@ -1,0 +1,165 @@
+name: Build-Docker-fork
+
+# Builds this fork's Docker image (host-based groups) and publishes it to the fork owner's GitHub Container Registry.
+# Upstream's own image workflows push to the pasarguard/* images with upstream secrets, so they do not apply here.
+#
+#   feature/host-based-groups      -> ghcr.io/<owner>/panel:host-groups      (stable line, recommended)
+#   feature/host-based-groups-dev  -> ghcr.io/<owner>/panel:host-groups-dev  (upstream dev line)
+#   every build is also tagged     -> ghcr.io/<owner>/panel:<tag>-<short sha>
+
+on:
+  push:
+    branches:
+      - feature/host-based-groups
+      - feature/host-based-groups-dev
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  group: build-fork-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  meta:
+    # Never runs in the upstream repository.
+    if: ${{ github.repository_owner != 'PasarGuard' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      tag: ${{ steps.meta.outputs.tag }}
+      sha_tag: ${{ steps.meta.outputs.sha_tag }}
+    steps:
+      - name: Image name and tags
+        id: meta
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          image="ghcr.io/${OWNER,,}/${REPO,,}"
+          case "$REF_NAME" in
+            feature/host-based-groups) tag="host-groups" ;;
+            feature/host-based-groups-dev) tag="host-groups-dev" ;;
+            *) tag="$(echo "${REF_NAME,,}" | sed -E 's#[^a-z0-9._-]+#-#g; s#^-+|-+$##g')" ;;
+          esac
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha_tag=$tag-${SHA::7}" >> "$GITHUB_OUTPUT"
+
+  build-dashboard:
+    needs: meta
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        working-directory: ./dashboard
+        run: bun install --frozen-lockfile
+
+      - name: Build dashboard
+        run: ./build_dashboard.sh
+
+      - name: Upload dashboard build
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-build
+          path: ./dashboard/build/
+          retention-days: 1
+
+  build-images:
+    needs: [meta, build-dashboard]
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download dashboard build
+        uses: actions/download-artifact@v8
+        with:
+          name: dashboard-build
+          path: ./dashboard/build/
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.arch }} image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          push: true
+          file: ./Dockerfile
+          tags: ${{ needs.meta.outputs.image }}:${{ needs.meta.outputs.sha_tag }}-${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.description=PasarGuard panel with groups built from hosts
+          cache-from: type=gha,scope=fork-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=fork-${{ matrix.arch }}
+
+  push-manifest:
+    needs: [meta, build-images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create multi-arch tags
+        env:
+          IMAGE: ${{ needs.meta.outputs.image }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          SHA_TAG: ${{ needs.meta.outputs.sha_tag }}
+        run: |
+          docker buildx imagetools create \
+            -t "$IMAGE:$TAG" \
+            -t "$IMAGE:$SHA_TAG" \
+            "$IMAGE:$SHA_TAG-amd64" \
+            "$IMAGE:$SHA_TAG-arm64"
+          docker buildx imagetools inspect "$IMAGE:$TAG"
+          {
+            echo "### Image published"
+            echo ""
+            echo "\`$IMAGE:$TAG\`  (also \`$IMAGE:$SHA_TAG\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
