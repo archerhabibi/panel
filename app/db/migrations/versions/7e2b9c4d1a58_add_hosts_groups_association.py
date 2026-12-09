@@ -4,7 +4,7 @@ Lets a group list individual hosts besides (or instead of) whole inbounds. Exist
 working unchanged: they still reach every host of the inbounds they list.
 
 Revision ID: 7e2b9c4d1a58
-Revises: 1a2b3c4d5e6f
+Revises: f3a91b62d408
 Create Date: 2026-12-09 00:00:00.000000
 
 """
@@ -16,7 +16,7 @@ from app.db.compiles_types import SqliteCompatibleBigInteger
 
 # revision identifiers, used by Alembic.
 revision = "7e2b9c4d1a58"
-down_revision = "1a2b3c4d5e6f"
+down_revision = "f3a91b62d408"
 branch_labels = None
 depends_on = None
 
