@@ -99,7 +99,6 @@ Index(
 )
 
 
-
 class AdminStatus(str, Enum):
     active = "active"
     disabled = "disabled"
