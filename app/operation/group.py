@@ -19,6 +19,7 @@ from app.db.crud.user import get_users
 from app.db.crud.wireguard import sync_users_allocations
 from app.db.models import Admin, User
 from app.models.group import (
+    EMPTY_GROUP_ERROR,
     BulkGroup,
     BulkGroupsActionResponse,
     BulkGroupSelection,
@@ -134,6 +135,13 @@ class GroupOperation(BaseOperation):
             await self.check_inbound_tags(modified_group.inbound_tags)
         if modified_group.host_ids is not None:
             await self.check_host_ids(db, modified_group.host_ids)
+        # A field left out keeps its current value, so only the result can tell whether the group would be emptied.
+        inbound_tags_after = (
+            modified_group.inbound_tags if modified_group.inbound_tags is not None else db_group.inbound_tags
+        )
+        host_ids_after = modified_group.host_ids if modified_group.host_ids is not None else db_group.host_ids
+        if not inbound_tags_after and not host_ids_after:
+            await self.raise_error(EMPTY_GROUP_ERROR, 400, db=db)
         db_group = await modify_group(db, db_group, modified_group)
 
         users = await get_users(
