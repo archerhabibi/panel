@@ -1,3 +1,5 @@
+> **این فورک:** گروه‌ها را می‌توان از روی هاست‌ها ساخت. راهنمای نصب و استفاده: [HOST_GROUPS.md](HOST_GROUPS.md)
+
 <p align="center">
   <a href="https://github.com/PasarGuard/panel" target="_blank" rel="noopener noreferrer">
     <picture>
