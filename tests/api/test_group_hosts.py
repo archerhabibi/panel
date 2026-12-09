@@ -187,6 +187,67 @@ def test_group_update_replaces_hosts_only_when_given(access_token):
         delete_core(access_token, core["id"])
 
 
+def test_group_of_hosts_is_edited_and_toggled_like_the_dashboard_does(access_token):
+    core = create_core(access_token)
+    host = _create_host(access_token, VLESS_INBOUND, "edited.example.com")
+    group_id = None
+    try:
+        group = _post_group(access_token, host_ids=[host["id"]]).json()
+        group_id = group["id"]
+
+        # The dashboard always sends both lists; the inbound list is empty for a group built from hosts.
+        edited = _put_group(access_token, group, name=unique_name("edited"), inbound_tags=[], host_ids=[host["id"]])
+        assert edited["inbound_tags"] == []
+        assert edited["host_ids"] == [host["id"]]
+
+        toggled = _put_group(access_token, edited, inbound_tags=[], host_ids=[host["id"]], is_disabled=True)
+        assert toggled["is_disabled"] is True
+        assert toggled["host_ids"] == [host["id"]]
+    finally:
+        if group_id is not None:
+            delete_group(access_token, group_id)
+        _delete_host(access_token, host["id"])
+        delete_core(access_token, core["id"])
+
+
+def test_group_cannot_be_left_without_hosts_and_inbounds(access_token):
+    core = create_core(access_token)
+    host = _create_host(access_token, VLESS_INBOUND, "kept-safe.example.com")
+    group_id = None
+    try:
+        group = _post_group(access_token, host_ids=[host["id"]]).json()
+        group_id = group["id"]
+        url = f"/api/group/{group_id}"
+
+        # Both lists cleared in one request: rejected by validation.
+        response = client.put(
+            url, headers=auth_headers(access_token), json={"name": group["name"], "inbound_tags": [], "host_ids": []}
+        )
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY, response.text
+
+        # Clearing the hosts of a group that has no inbound would empty it too.
+        response = client.put(url, headers=auth_headers(access_token), json={"name": group["name"], "host_ids": []})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST, response.text
+        assert _get_group(access_token, group_id)["host_ids"] == [host["id"]]
+
+        # A list left out keeps its current value.
+        renamed = _put_group(access_token, group, name=unique_name("kept"))
+        assert renamed["host_ids"] == [host["id"]]
+
+        # Swapping hosts for a whole inbound in one request is fine.
+        swapped = _put_group(access_token, renamed, inbound_tags=[VLESS_INBOUND], host_ids=[])
+        assert swapped["inbound_tags"] == [VLESS_INBOUND]
+        assert swapped["host_ids"] == []
+
+        # Renaming a group of inbounds without sending its inbounds keeps them.
+        assert _put_group(access_token, swapped, name=unique_name("again"))["inbound_tags"] == [VLESS_INBOUND]
+    finally:
+        if group_id is not None:
+            delete_group(access_token, group_id)
+        _delete_host(access_token, host["id"])
+        delete_core(access_token, core["id"])
+
+
 def test_deleting_a_host_removes_it_from_its_groups(access_token):
     core = create_core(access_token)
     kept = _create_host(access_token, VLESS_INBOUND, "kept.example.com")
