@@ -4,7 +4,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from .validators import ListValidator
 
-
 INBOUND_TAGS_DESCRIPTION = (
     "Inbounds granted as a whole: members get every host of these inbounds, including hosts added later."
 )
