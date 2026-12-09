@@ -2330,7 +2330,14 @@
     "hostsHint": "Users of this group get the connection links of the selected hosts.",
     "noHostsPermission": "You do not have permission to view hosts.",
     "wholeInboundsHint": "Every host of these inbounds, including hosts you add later.",
-    "addWholeInbounds": "Add whole inbounds"
+    "addWholeInbounds": "Add whole inbounds",
+    "wholeInbound": "Whole inbound",
+    "viaInbound": "Via inbound",
+    "downloadHostNotReached": "\"{{host}}\" uses \"{{download}}\" as its xHTTP download host, but its inbound {{inbound}} is not in this group.",
+    "addHost": "Add",
+    "hostWithoutInbound": "This host has no inbound, so it is not served.",
+    "reachSummary": "{{hosts}} hosts picked · reaches {{inbounds}} inbounds",
+    "selectHostOrInbound": "Select at least one host or inbound"
   },
   "name": "Name",
   "inboundTags": "Inbound Tags",

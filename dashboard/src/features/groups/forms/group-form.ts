@@ -10,7 +10,8 @@ export const groupFormSchema = z
     is_disabled: z.boolean().optional(),
   })
   .refine(values => values.inbound_tags.length > 0 || values.host_ids.length > 0, {
-    message: 'Select at least one host or inbound',
+    // Translation key; FormMessage translates it.
+    message: 'group.selectHostOrInbound',
     path: ['host_ids'],
   })
 
