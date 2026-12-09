@@ -1,6 +1,7 @@
 """Groups can be built from individual hosts, next to (or instead of) whole inbounds."""
 
 from unittest.mock import AsyncMock
+from urllib.parse import urlsplit
 
 from fastapi import status
 
@@ -77,10 +78,11 @@ def _set_user_groups(access_token: str, user: dict, group_ids: list[int]) -> Non
     assert response.status_code == status.HTTP_200_OK, response.text
 
 
-def _links(user: dict) -> str:
+def _served_addresses(user: dict) -> set[str]:
+    """Server addresses of the links in the user's subscription."""
     response = client.get(f"{user['subscription_url']}/links")
     assert response.status_code == status.HTTP_200_OK, response.text
-    return response.text
+    return {urlsplit(link).hostname for link in response.text.splitlines() if link}
 
 
 def test_group_is_created_from_hosts(access_token):
@@ -283,33 +285,33 @@ def test_subscription_serves_only_the_hosts_of_the_users_groups(access_token):
     whole_inbound = create_group(access_token, name=unique_name("wholeinbound"), inbound_tags=[VLESS_INBOUND])
     user = create_user(access_token, group_ids=[first_only["id"]], payload={"username": unique_name("hostuser")})
     try:
-        links = _links(user)
-        assert "first-host.example.com" in links
-        assert "second-host.example.com" not in links
+        served = _served_addresses(user)
+        assert "first-host.example.com" in served
+        assert "second-host.example.com" not in served
 
         # a second group adds its hosts
         _set_user_groups(access_token, user, [first_only["id"], second_only["id"]])
-        links = _links(user)
-        assert "first-host.example.com" in links
-        assert "second-host.example.com" in links
+        served = _served_addresses(user)
+        assert "first-host.example.com" in served
+        assert "second-host.example.com" in served
 
         # a group naming the whole inbound still serves every host of it, including ones added later
         _set_user_groups(access_token, user, [whole_inbound["id"]])
         late = _create_host(access_token, VLESS_INBOUND, "late-host.example.com")
         try:
-            links = _links(user)
-            assert "first-host.example.com" in links
-            assert "second-host.example.com" in links
-            assert "late-host.example.com" in links
+            served = _served_addresses(user)
+            assert "first-host.example.com" in served
+            assert "second-host.example.com" in served
+            assert "late-host.example.com" in served
         finally:
             _delete_host(access_token, late["id"])
 
         # disabling a group takes its hosts away
         _set_user_groups(access_token, user, [first_only["id"], second_only["id"]])
         _put_group(access_token, first_only, host_ids=[first["id"]], is_disabled=True)
-        links = _links(user)
-        assert "first-host.example.com" not in links
-        assert "second-host.example.com" in links
+        served = _served_addresses(user)
+        assert "first-host.example.com" not in served
+        assert "second-host.example.com" in served
     finally:
         delete_user(access_token, user["username"])
         for group_id in (first_only["id"], second_only["id"], whole_inbound["id"]):
