@@ -6,6 +6,7 @@ from app.db.crud.bulk import add_groups_to_users, count_bulk_group_scope, remove
 from app.db.crud.group import (
     create_group,
     get_group,
+    get_group_ids_by_host_ids,
     get_group_usernames,
     get_groups_by_ids,
     get_groups_simple,
@@ -41,6 +42,33 @@ from app.utils.logger import get_logger
 logger = get_logger("group-operation")
 
 
+async def resync_group_members(db: AsyncSession, group_ids: list[int]) -> None:
+    """Re-provision the members of the given groups on the nodes.
+
+    For when what a group reaches changed without the group itself being modified, for example when one of its
+    hosts moved to another inbound or was deleted.
+    """
+    if not group_ids:
+        return
+    usernames = await get_group_usernames(db, group_ids)
+    if not usernames:
+        return
+    users = await GroupOperation._get_users_for_sync(db, usernames)
+    try:
+        await sync_users_allocations(db, users)
+    except ValueError as exc:  # WireGuard subnet exhausted; the host change itself is already saved
+        await db.rollback()
+        logger.warning(f"Could not re-sync users of groups {group_ids} after a host change: {exc}")
+        return
+    await db.commit()
+    await sync_users(users)
+
+
+async def resync_groups_of_hosts(db: AsyncSession, host_ids: list[int]) -> None:
+    """Re-provision every user whose groups list any of the given hosts."""
+    await resync_group_members(db, await get_group_ids_by_host_ids(db, host_ids))
+
+
 class GroupOperation(BaseOperation):
     async def _get_group_with_access(self, db: AsyncSession, group_id: int, admin: Admin) -> Group:
         """Fetch a group, returning 404 if it doesn't exist or is outside the admin's allowed set."""
@@ -73,6 +101,7 @@ class GroupOperation(BaseOperation):
 
     async def create_group(self, db: AsyncSession, new_group: GroupCreate, admin: Admin) -> Group:
         await self.check_inbound_tags(new_group.inbound_tags)
+        await self.check_host_ids(db, new_group.host_ids)
         db_group = await create_group(db, new_group)
 
         group = GroupResponse.model_validate(db_group)
@@ -103,6 +132,8 @@ class GroupOperation(BaseOperation):
         db_group = await self._get_group_with_access(db, group_id, admin)
         if modified_group.inbound_tags is not None:
             await self.check_inbound_tags(modified_group.inbound_tags)
+        if modified_group.host_ids is not None:
+            await self.check_host_ids(db, modified_group.host_ids)
         db_group = await modify_group(db, db_group, modified_group)
 
         users = await get_users(
