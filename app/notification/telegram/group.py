@@ -17,6 +17,7 @@ async def create_group(group: GroupResponse, by: str):
     data = messages.CREATE_GROUP.format(
         name=name,
         inbound_tags=", ".join(escape_tg_html(tuple(group.inbound_tags or ()))),
+        host_ids=", ".join(str(host_id) for host_id in group.host_ids or ()),
         is_disabled=group.is_disabled,
         status="Disabled" if group.is_disabled else "Enabled",
         id=group.id,
@@ -33,6 +34,7 @@ async def modify_group(group: GroupResponse, by: str):
     data = messages.MODIFY_GROUP.format(
         name=name,
         inbound_tags=", ".join(escape_tg_html(tuple(group.inbound_tags or ()))),
+        host_ids=", ".join(str(host_id) for host_id in group.host_ids or ()),
         is_disabled=group.is_disabled,
         status="Disabled" if group.is_disabled else "Enabled",
         id=group.id,

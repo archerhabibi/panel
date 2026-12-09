@@ -33,6 +33,8 @@ def make_sub_config_key(
     status = getattr(user, "status", None)
     status_key = status.value if hasattr(status, "value") else status
     inbounds = getattr(user, "inbounds", None) or ()
+    full_inbounds = getattr(user, "full_inbounds", None) or ()
+    host_ids = getattr(user, "host_ids", None) or ()
     proxy_settings = getattr(user, "proxy_settings", None)
     if config_format == "wireguard" and proxy_settings is not None and hasattr(proxy_settings, "model_dump_json"):
         proxy_key = proxy_settings.model_dump_json()
@@ -49,6 +51,8 @@ def make_sub_config_key(
         getattr(user, "used_traffic", None) if config_format == "wireguard" else None,
         expire_key,
         tuple(inbounds),
+        tuple(full_inbounds),
+        tuple(host_ids),
         proxy_key,
     )
 

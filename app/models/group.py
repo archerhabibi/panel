@@ -1,32 +1,54 @@
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .validators import ListValidator
 
 
 class Group(BaseModel):
     name: str = Field(min_length=3, max_length=64)
+    # A group reaches the inbounds it lists (every host of those inbounds) and the hosts it lists (only those hosts).
     inbound_tags: list[str] | None = []
+    host_ids: list[int] | None = []
     is_disabled: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class GroupCreate(Group):
-    inbound_tags: list[str]
+    inbound_tags: list[str] = []
+    host_ids: list[int] = []
 
     @field_validator("inbound_tags", mode="after")
     @classmethod
     def inbound_tags_validator(cls, v):
-        return ListValidator.not_null_list(v, "inbound")
+        return ListValidator.remove_duplicates_preserve_order(v)
+
+    @field_validator("host_ids", mode="after")
+    @classmethod
+    def host_ids_validator(cls, v):
+        return ListValidator.remove_duplicates_preserve_order(v)
+
+    @model_validator(mode="after")
+    def at_least_one_host_or_inbound(self):
+        if not self.inbound_tags and not self.host_ids:
+            raise ValueError("you must select at least one host or inbound")
+        return self
 
 
 class GroupModify(Group):
+    # None leaves the group's hosts as they are; a list (even an empty one) replaces them.
+    host_ids: list[int] | None = None
+
     @field_validator("inbound_tags", mode="after")
     @classmethod
     def inbound_tags_validator(cls, v):
         return ListValidator.nullable_list(v, "inbound")
+
+    @field_validator("host_ids", mode="after")
+    @classmethod
+    def host_ids_validator(cls, v):
+        return None if v is None else ListValidator.remove_duplicates_preserve_order(v)
 
 
 class GroupResponse(Group):

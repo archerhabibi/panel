@@ -16,6 +16,7 @@ async def create_group(group: GroupResponse, by: str):
     message["description"] = message["description"].format(
         name=name,
         inbound_tags=group.inbound_tags,
+        host_ids=group.host_ids,
         is_disabled=group.is_disabled,
         status="Disabled" if group.is_disabled else "Enabled",
     )
@@ -37,6 +38,7 @@ async def modify_group(group: GroupResponse, by: str):
     message["description"] = message["description"].format(
         name=name,
         inbound_tags=group.inbound_tags,
+        host_ids=group.host_ids,
         is_disabled=group.is_disabled,
         status="Disabled" if group.is_disabled else "Enabled",
     )

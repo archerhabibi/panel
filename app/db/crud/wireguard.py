@@ -15,10 +15,9 @@ from app.db.models import (
     CoreConfig,
     CoreType,
     Group,
-    ProxyInbound,
     User,
     WireGuardSubnet,
-    inbounds_groups_association,
+    group_inbound_tags_subquery,
     users_groups_association,
 )
 from app.subscription.config_cache import clear_sub_config_cache
@@ -355,21 +354,22 @@ async def get_wg_cores(db: AsyncSession) -> list[CoreConfig]:
 
 
 def _accessible_tags_stmt(*, tags: Iterable[str] | None = None, user_ids: Iterable[int] | None = None):
-    """Join users ↔ enabled groups ↔ inbound tags, optionally filtered by tag and/or user id."""
+    """Join users ↔ enabled groups ↔ the inbound tags they reach, optionally filtered by tag and/or user id."""
+    group_tags = group_inbound_tags_subquery()
     stmt = (
-        select(users_groups_association.c.user_id, ProxyInbound.tag)
+        select(users_groups_association.c.user_id, group_tags.c.tag)
+        .select_from(users_groups_association)
         .join(
             Group,
             and_(Group.id == users_groups_association.c.groups_id, Group.is_disabled.is_(False)),
         )
-        .join(inbounds_groups_association, inbounds_groups_association.c.group_id == Group.id)
-        .join(ProxyInbound, ProxyInbound.id == inbounds_groups_association.c.inbound_id)
+        .join(group_tags, group_tags.c.group_id == Group.id)
     )
     if tags is not None:
         tag_list = list(tags)
         if not tag_list:
             return stmt.where(false())
-        stmt = stmt.where(ProxyInbound.tag.in_(tag_list))
+        stmt = stmt.where(group_tags.c.tag.in_(tag_list))
     if user_ids is not None:
         id_list = list(user_ids)
         if not id_list:
