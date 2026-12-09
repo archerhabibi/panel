@@ -2303,7 +2303,13 @@
     "deleteConfirmation": "移除群组",
     "noGroups": "未配置群组",
     "noGroupsDescription": "开始创建您的第一个群组。",
-    "noSearchResults": "没有群组匹配您的搜索条件。请尝试调整搜索词。"
+    "noSearchResults": "没有群组匹配您的搜索条件。请尝试调整搜索词。",
+    "searchHosts": "搜索主机...",
+    "noHostsFound": "未找到主机",
+    "hostsHint": "此组的用户将获得所选主机的连接链接。",
+    "noHostsPermission": "您没有查看主机的权限。",
+    "wholeInboundsHint": "这些入站的所有主机，包括以后添加的主机。",
+    "addWholeInbounds": "添加整个入站"
   },
   "name": "名称",
   "nodeModal": {

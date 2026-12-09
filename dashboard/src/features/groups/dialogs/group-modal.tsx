@@ -1,21 +1,25 @@
 import { Dialog, DialogContent, DialogFooter, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { LoaderButton } from '@/components/ui/loader-button'
 import { useTranslation } from 'react-i18next'
 import { UseFormReturn } from 'react-hook-form'
-import { useCreateGroup, useModifyGroup, useGetInbounds } from '@/service/api'
+import { getGetHostsQueryKey, getHosts, useCreateGroup, useModifyGroup, useGetInbounds } from '@/service/api'
 import { toast } from 'sonner'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '@/components/ui/command'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Pencil, X, Group } from 'lucide-react'
+import { Pencil, Plus, X, Group } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { queryClient } from '@/utils/query-client'
 import useDynamicErrorHandler from '@/hooks/use-dynamic-errors.ts'
 import type { GroupFormValues } from '@/features/groups/forms/group-form'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import GroupHostsField from '@/features/groups/components/group-hosts-field'
+import { useAdmin } from '@/hooks/use-admin'
+import { hasPermission } from '@/utils/rbac'
 
 interface GroupModalProps {
   isDialogOpen: boolean
@@ -30,11 +34,39 @@ export default function GroupModal({ isDialogOpen, onOpenChange, form, editingGr
   const handleError = useDynamicErrorHandler()
   const addGroupMutation = useCreateGroup()
   const modifyGroupMutation = useModifyGroup()
+  const { admin } = useAdmin()
+  const canReadHosts = hasPermission(admin, 'hosts', 'read')
   const { data: inbounds, isLoading: isLoadingInbounds } = useGetInbounds({
     query: {
       enabled: isDialogOpen,
     },
   })
+  const { data: hosts, isLoading: isLoadingHosts } = useQuery({
+    queryKey: getGetHostsQueryKey(),
+    queryFn: () => getHosts(),
+    enabled: isDialogOpen && canReadHosts,
+  })
+  // Groups are built from hosts. Whole inbounds stay available (and visible for groups that already use them).
+  const [showInbounds, setShowInbounds] = useState(false)
+
+  useEffect(() => {
+    if (isDialogOpen) setShowInbounds((form.getValues('inbound_tags') || []).length > 0)
+  }, [form, isDialogOpen])
+
+  useEffect(() => {
+    if (!isDialogOpen || isLoadingHosts || !hosts) return
+
+    const currentIds = form.getValues('host_ids') || []
+    const availableIds = new Set(hosts.map(host => host.id))
+    const validIds = currentIds.filter(id => availableIds.has(id))
+
+    if (validIds.length === currentIds.length) return
+
+    form.setValue('host_ids', validIds, {
+      shouldDirty: false,
+      shouldValidate: true,
+    })
+  }, [form, hosts, isDialogOpen, isLoadingHosts])
 
   useEffect(() => {
     if (!isDialogOpen || isLoadingInbounds || !inbounds) return
@@ -78,7 +110,7 @@ export default function GroupModal({ isDialogOpen, onOpenChange, form, editingGr
       onOpenChange(false)
       form.reset()
     } catch (error: any) {
-      const fields = ['name', 'inbound_tags']
+      const fields = ['name', 'host_ids', 'inbound_tags']
       handleError({ error, fields, form, contextKey: 'groups' })
     }
   }
@@ -111,6 +143,23 @@ export default function GroupModal({ isDialogOpen, onOpenChange, form, editingGr
               />
               <FormField
                 control={form.control}
+                name="host_ids"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('hosts')}</FormLabel>
+                    <FormDescription>
+                      {canReadHosts
+                        ? t('group.hostsHint', { defaultValue: 'Users of this group get the connection links of the selected hosts.' })
+                        : t('group.noHostsPermission', { defaultValue: 'You do not have permission to view hosts.' })}
+                    </FormDescription>
+                    {canReadHosts && <GroupHostsField value={field.value || []} onChange={field.onChange} hosts={hosts} isLoading={isLoadingHosts} />}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {showInbounds || !canReadHosts ? (
+              <FormField
+                control={form.control}
                 name="inbound_tags"
                 render={({ field }) => {
                   const currentTags = field.value || []
@@ -125,6 +174,7 @@ export default function GroupModal({ isDialogOpen, onOpenChange, form, editingGr
                   return (
                     <FormItem>
                       <FormLabel>{t('inboundTags')}</FormLabel>
+                      <FormDescription>{t('group.wholeInboundsHint', { defaultValue: 'Every host of these inbounds, including hosts you add later.' })}</FormDescription>
                       <div className="space-y-2">
                         {inbounds && inbounds.length > 0 && (
                           <div className="mb-2 flex justify-end">
@@ -181,6 +231,12 @@ export default function GroupModal({ isDialogOpen, onOpenChange, form, editingGr
                   )
                 }}
               />
+              ) : (
+                <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setShowInbounds(true)}>
+                  <Plus className="h-4 w-4" />
+                  {t('group.addWholeInbounds', { defaultValue: 'Add whole inbounds' })}
+                </Button>
+              )}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => onOpenChange(false)}>
