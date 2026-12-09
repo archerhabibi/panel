@@ -10,12 +10,14 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest_asyncio
-from sqlalchemy import delete, insert
+from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.orm import selectinload
 from sqlalchemy.pool import StaticPool
 
 from app.db import base
 from app.db.crud.user import get_users
+from app.db.crud.wireguard import tags_from_groups
 from app.db.models import (
     Group,
     ProxyHost,
@@ -203,6 +205,57 @@ async def test_loaded_groups_give_the_same_access_as_the_database(session_factor
         assert await user.inbounds() == list(from_database.inbounds)
     finally:
         await _cleanup(session_factory, seeded)
+
+
+async def test_wireguard_tags_of_a_new_users_groups_include_the_hosts_of_the_group(session_factory):
+    """Users created in a group of hosts must be allocated on the WireGuard inbounds of those hosts too."""
+    whole, partial = (f"inbound-{uuid4().hex[:6]}" for _ in range(2))
+    seeded = await _seed(session_factory, inbound_tags=[whole], hosts=[("one", partial)])
+    try:
+        async with session_factory() as db:
+            # inbounds only: hosts are not loaded, so tags_from_groups has to fetch them itself
+            lazy = (
+                (
+                    await db.execute(
+                        select(Group).where(Group.id == seeded.group_id).options(selectinload(Group.inbounds))
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert await tags_from_groups(lazy) == {whole, partial}
+
+        async with session_factory() as db:
+            eager = (
+                (
+                    await db.execute(
+                        select(Group)
+                        .where(Group.id == seeded.group_id)
+                        .options(selectinload(Group.inbounds), selectinload(Group.hosts))
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert await tags_from_groups(eager) == {whole, partial}
+    finally:
+        await _cleanup(session_factory, seeded)
+
+
+async def test_wireguard_tags_skip_disabled_groups_and_hosts_without_an_inbound(session_factory):
+    disabled = await _seed(session_factory, hosts=[("one", f"inbound-{uuid4().hex[:6]}")], disabled=True)
+    orphan = await _seed(session_factory, orphan_host=True)
+    try:
+        async with session_factory() as db:
+            groups = (
+                (await db.execute(select(Group).where(Group.id.in_([disabled.group_id, orphan.group_id]))))
+                .scalars()
+                .all()
+            )
+            assert await tags_from_groups(groups) == set()
+    finally:
+        await _cleanup(session_factory, disabled)
+        await _cleanup(session_factory, orphan)
 
 
 def _user(**access):
