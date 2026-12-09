@@ -427,7 +427,7 @@ async def _get_users_for_node_sync(
         .options(
             load_only(User.id, User.admin_id, User.status, User.proxy_settings),
             joinedload(User.admin).joinedload(Admin.role),
-            selectinload(User.groups).selectinload(Group.inbounds),
+            selectinload(User.groups).options(selectinload(Group.inbounds), group_hosts_loader()),
         )
     )
     if statuses is not None:
