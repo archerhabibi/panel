@@ -19,49 +19,46 @@
 کاربری که فقط یک هاستِ یک اینباند را دارد، اگر آدرس هاست دیگرِ **همان اینباند** را بداند و دستی کانفیگ بسازد، می‌تواند وصل شود.
 اگر جداسازی باید امنیتی باشد (مثلاً سرور VIP)، برای آن هاست‌ها اینباند جداگانه بسازید.
 
-## نصب روی پنلی که الان دارید
+## نصب
 
-1. از دیتابیس بکاپ بگیرید (`pasarguard backup`).
-2. در فایل `/opt/pasarguard/docker-compose.yml` هر خط `image: pasarguard/panel:...` را به این تغییر دهید:
-
-   ```yaml
-   image: ghcr.io/archerhabibi/panel:host-groups
-   ```
-
-3. اجرا کنید:
-
-   ```bash
-   cd /opt/pasarguard
-   docker compose pull
-   docker compose up -d
-   ```
-
-مهاجرت دیتابیس خودکار اجرا می‌شود و فقط یک جدول جدید اضافه می‌کند. نودها تغییری لازم ندارند.
-
-برای نصب تازه، اول PasarGuard را به روش رسمی نصب کنید و بعد همین مراحل را انجام دهید.
-
-اگر پنل فعلی شما از خط توسعه (`dev`) است، از تگ `host-groups-dev` استفاده کنید. نصب نسخه‌ی پایدار روی دیتابیس `dev` کار نمی‌کند.
-
-## بازگشت به پنل رسمی (فقط خط پایدار `v5.6.0`)
-
-**قبل از** عوض کردن ایمیج، جدول جدید را بردارید (نام سرویس در نصب استاندارد `pasarguard` است):
+**۱. اگر PasarGuard هنوز نصب نیست**، به روش رسمی نصبش کنید:
 
 ```bash
-cd /opt/pasarguard
-docker compose exec pasarguard python -m alembic downgrade 1a2b3c4d5e6f
+sudo bash -c "$(curl -sL https://github.com/PasarGuard/scripts/raw/main/pasarguard.sh)" @ install
 ```
 
-سپس ایمیج را به `pasarguard/panel:v5.6.0` برگردانید و `docker compose up -d` بزنید.
+وقتی لاگ‌ها نمایش داده شدند `Ctrl+C` بزنید.
+
+**۲. فعال‌کردن گروه‌های هاستی** (برای نصب تازه و پنلی که از قبل دارید یکسان است):
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/archerhabibi/panel/main/host-groups.sh)" @ install
+```
+
+اسکریپت سازگاری دیتابیس را بررسی می‌کند، بکاپ می‌گیرد، ایمیج پنل را عوض می‌کند و منتظر بالا آمدن پنل می‌ماند.
+همین دستور بعداً فورک را به‌روز هم می‌کند. نودها تغییری لازم ندارند.
+
+**۳. ساخت مدیر اصلی (فقط نصب تازه):**
+
+```bash
+pasarguard tui
+```
+
+## بازگشت به پنل رسمی `v5.6.0`
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/archerhabibi/panel/main/host-groups.sh)" @ rollback
+```
 
 توجه: انتخاب هاست‌ها پاک می‌شود. گروهی که فقط هاست داشته خالی می‌شود و کاربرانش دسترسی را از دست می‌دهند، پس اول به آن اینباند اضافه کنید.
 
 ## به‌روزرسانی با نسخه‌های جدید PasarGuard
 
-آپدیت رسمی به‌تنهایی این قابلیت را ندارد. اول نسخه‌ی جدید را در برنچ `feature/host-based-groups` ادغام کنید:
+آپدیت رسمی به‌تنهایی این قابلیت را ندارد. اول نسخه‌ی جدید را در برنچ `main` ادغام کنید:
 
 ```bash
 git fetch upstream
-git checkout feature/host-based-groups
+git checkout main
 git merge upstream/main
 uv run alembic heads
 ```

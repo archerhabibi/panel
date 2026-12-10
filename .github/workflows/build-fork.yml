@@ -3,14 +3,14 @@ name: Build-Docker-fork
 # Builds this fork's Docker image (host-based groups) and publishes it to the fork owner's GitHub Container Registry.
 # Upstream's own image workflows push to the pasarguard/* images with upstream secrets, so they do not apply here.
 #
-#   feature/host-based-groups      -> ghcr.io/<owner>/panel:host-groups      (stable line, recommended)
+#   main                           -> ghcr.io/<owner>/panel:host-groups      (stable line, recommended)
 #   feature/host-based-groups-dev  -> ghcr.io/<owner>/panel:host-groups-dev  (upstream dev line)
 #   every build is also tagged     -> ghcr.io/<owner>/panel:<tag>-<short sha>
 
 on:
   push:
     branches:
-      - feature/host-based-groups
+      - main
       - feature/host-based-groups-dev
   workflow_dispatch:
 
@@ -43,7 +43,7 @@ jobs:
         run: |
           image="ghcr.io/${OWNER,,}/${REPO,,}"
           case "$REF_NAME" in
-            feature/host-based-groups) tag="host-groups" ;;
+            main) tag="host-groups" ;;
             feature/host-based-groups-dev) tag="host-groups-dev" ;;
             *) tag="$(echo "${REF_NAME,,}" | sed -E 's#[^a-z0-9._-]+#-#g; s#^-+|-+$##g')" ;;
           esac
