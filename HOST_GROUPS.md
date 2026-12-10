@@ -27,7 +27,7 @@
 sudo bash -c "$(curl -sL https://github.com/PasarGuard/scripts/raw/main/pasarguard.sh)" @ install
 ```
 
-وقتی لاگ‌ها نمایش داده شدند `Ctrl+C` بزنید.
+در پرسش SSL گزینه‌ی دامنه یا IP را انتخاب کنید؛ بدون SSL پنل فقط از خود سرور در دسترس است. وقتی لاگ‌ها نمایش داده شدند `Ctrl+C` بزنید.
 
 **۲. فعال‌کردن گروه‌های هاستی** (برای نصب تازه و پنلی که از قبل دارید یکسان است):
 
@@ -41,8 +41,10 @@ sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/archerhabibi/panel/
 **۳. ساخت مدیر اصلی (فقط نصب تازه):**
 
 ```bash
-pasarguard tui
+pasarguard cli generate-temp-key
 ```
+
+سپس داشبورد را باز کنید (`https://آدرس-سرور:8000/dashboard/`)، دکمه‌ی «دسترسی مالک» را بزنید و با همان کلید مدیر بسازید. کلید ۵ دقیقه اعتبار دارد.
 
 ## بازگشت به پنل رسمی `v5.6.0`
 

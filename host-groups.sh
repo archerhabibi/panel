@@ -24,12 +24,16 @@ backup() {
 }
 
 restart() {
-    local started
-    started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    local before
+    before=$(dc ps -q "$SERVICE")
     dc up -d
+    if [ "$before" = "$(dc ps -q "$SERVICE")" ]; then
+        say "already up to date, the panel was not restarted"
+        return 0
+    fi
     say "waiting for the panel to start"
     for _ in $(seq 60); do
-        if dc logs --since "$started" "$SERVICE" 2>/dev/null | grep "Application startup complete" >/dev/null; then
+        if dc logs "$SERVICE" 2>/dev/null | grep "Application startup complete" >/dev/null; then
             return 0
         fi
         sleep 3
