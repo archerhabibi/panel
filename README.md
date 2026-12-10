@@ -1,4 +1,41 @@
-> **این فورک:** گروه‌ها را می‌توان از روی هاست‌ها ساخت. راهنمای نصب و استفاده: [HOST_GROUPS.md](HOST_GROUPS.md)
+<div dir="rtl">
+
+## این فورک: ساخت گروه از روی هاست‌ها
+
+**۱. نصب رسمی PasarGuard با TimescaleDB** (اگر پنل از قبل نصب است، از مرحله‌ی ۲ شروع کنید):
+
+```bash
+sudo bash -c "$(curl -fsSL https://github.com/PasarGuard/scripts/raw/main/pasarguard.sh)" @ install --database timescaledb
+```
+
+در پرسش SSL دامنه یا IP را انتخاب کنید؛ بدون SSL پنل فقط از خود سرور در دسترس است. وقتی لاگ‌ها نمایش داده شدند `Ctrl+C` بزنید.
+
+**۲. فعال‌کردن گروه‌های هاستی:**
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/archerhabibi/panel/main/host-groups.sh)" @ install
+```
+
+اسکریپت سازگاری دیتابیس را بررسی می‌کند، بکاپ می‌گیرد، ایمیج پنل را عوض می‌کند و منتظر بالا آمدن پنل می‌ماند.
+همین دستور بعداً فورک را به‌روز هم می‌کند. نودها تغییری لازم ندارند.
+
+**۳. ساخت مدیر اصلی (فقط نصب تازه):**
+
+```bash
+pasarguard cli generate-temp-key
+```
+
+سپس `https://آدرس-سرور:8000/dashboard/` را باز کنید، دکمه‌ی «دسترسی مالک» را بزنید و با همان کلید مدیر بسازید. کلید ۵ دقیقه اعتبار دارد.
+
+**بررسی نصب:** دو هاست بسازید، سپس گروهی با یکی از آن‌ها و کاربری در آن گروه. سابسکریپشن کاربر باید فقط همان هاست را نشان دهد.
+
+> این مراحل با TimescaleDB و SQLite آزمایش شده‌اند. در نصب TimescaleDB، ابزار pgAdmin فقط روی `127.0.0.1:8010` باز می‌شود (حتی اگر پیام نصب `0.0.0.0` بنویسد).
+
+توضیح رفتار، محدودیت‌ها، بازگشت به پنل رسمی و به‌روزرسانی: [HOST_GROUPS.md](HOST_GROUPS.md)
+
+</div>
+
+---
 
 <p align="center">
   <a href="https://github.com/PasarGuard/panel" target="_blank" rel="noopener noreferrer">
